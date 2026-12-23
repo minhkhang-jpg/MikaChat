@@ -1,0 +1,16 @@
+{
+  "name": "mikachat",
+  "version": "4.0.0",
+  "description": "Mikachat - Full messaging app from MINH KHANG with accounts, groups, Turso persistence, MikaBank, MikaBot AI, and iOS notifications",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "@libsql/client": "^0.14.0",
+    "express": "^4.21.2"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}
