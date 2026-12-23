@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mikachat-v2';
+const CACHE_NAME = 'mikachat-v3';
 const ASSETS = ['/', '/manifest.webmanifest', '/icon.svg'];
 
 self.addEventListener('install', (e) => {

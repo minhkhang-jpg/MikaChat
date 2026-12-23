@@ -15,7 +15,6 @@ if (tursoUrl) {
   });
   mode = 'turso';
 } else {
-  // Fallback local SQLite file so the server never crashes if env vars are missing
   db = createClient({ url: 'file:mikachat.db' });
   mode = 'local-sqlite';
 }
