@@ -1,0 +1,641 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Mikachat — from MINH KHANG</title>
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <style>
+    :root {
+      --bg: #090d16;
+      --sidebar: #0f172a;
+      --panel: #111827;
+      --card: rgba(30, 41, 59, 0.92);
+      --border: rgba(148, 163, 184, 0.16);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --primary: #6366f1;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      overflow: hidden;
+    }
+    .intro {
+      position: fixed; inset: 0; z-index: 9998; background: var(--bg);
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 48px 24px 36px; transition: opacity .45s ease, visibility .45s ease;
+    }
+    .intro.hide { opacity: 0; visibility: hidden; }
+    .intro-center { margin: auto; text-align: center; }
+    .intro-center h1 { margin: 14px 0 0; font-size: 28px; }
+    .intro-footer { text-align: center; color: var(--muted); font-size: 12px; letter-spacing: .16em; text-transform: uppercase; }
+    .intro-footer strong { display: block; color: var(--text); font-size: 15px; margin-top: 4px; letter-spacing: .22em; }
+
+    .ios-toast-container {
+      position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+      width: min(92vw, 390px); z-index: 9999; display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .ios-banner {
+      pointer-events: auto; display: flex; align-items: center; gap: 12px; padding: 12px 14px;
+      border-radius: 22px; background: rgba(30, 41, 59, 0.92); backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid rgba(148, 163, 184, 0.25); box-shadow: 0 14px 36px rgba(0,0,0,.45);
+      transform: translateY(-130%) scale(.95); opacity: 0; transition: transform .4s cubic-bezier(.22,1,.36,1), opacity .28s ease;
+    }
+    .ios-banner.show { transform: translateY(0) scale(1); opacity: 1; }
+    .ios-icon { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; font-size: 18px; flex-shrink: 0; background: linear-gradient(135deg,#6366f1,#8b5cf6); }
+    .ios-icon.bank { background: linear-gradient(135deg,#059669,#10b981); }
+    .ios-icon.game { background: linear-gradient(135deg,#ec4899,#8b5cf6); }
+    .ios-icon.system { background: linear-gradient(135deg,#f97316,#f59e0b); }
+
+    .auth-screen {
+      position: fixed; inset: 0; z-index: 900; background: radial-gradient(circle at top, rgba(99,102,241,.2), transparent 50%), var(--bg);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .auth-screen.open { display: flex; }
+    .auth-card {
+      width: min(400px, 100%); background: var(--sidebar); border: 1px solid var(--border);
+      border-radius: 22px; padding: 24px; box-shadow: 0 20px 50px rgba(0,0,0,.45);
+    }
+    .auth-tabs { display: flex; gap: 8px; margin: 16px 0; }
+    .auth-tab { flex: 1; padding: 10px; border-radius: 12px; border: 1px solid var(--border); background: transparent; color: var(--muted); font-weight: 700; cursor: pointer; }
+    .auth-tab.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+    .field { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 14px; margin-bottom: 10px; outline: none; }
+    .btn { padding: 10px 16px; border-radius: 12px; border: none; background: linear-gradient(135deg,#6366f1,#8b5cf6); color: #fff; font-weight: 700; cursor: pointer; }
+    .btn.secondary { background: rgba(148,163,184,.16); color: var(--text); }
+    .btn.danger { background: rgba(239,68,68,.2); color: #fca5a5; }
+    .auth-err { color: #f87171; font-size: 13px; min-height: 18px; margin-bottom: 8px; }
+
+    .shell { display: grid; grid-template-columns: 310px 1fr; height: 100vh; }
+    .sidebar { background: var(--sidebar); border-right: 1px solid var(--border); display: flex; flex-direction: column; overflow: hidden; }
+    .sb-head { padding: 14px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .sb-user { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .avatar { width: 38px; height: 38px; border-radius: 50%; background: linear-gradient(135deg,#6366f1,#8b5cf6); display: grid; place-items: center; font-weight: 800; flex-shrink: 0; overflow: hidden; }
+    .avatar img { width: 100%; height: 100%; object-fit: cover; }
+    .sb-actions { padding: 10px 12px; display: flex; gap: 6px; border-bottom: 1px solid var(--border); }
+    .sb-actions button { flex: 1; padding: 8px; font-size: 12px; }
+    .chat-list { flex: 1; overflow-y: auto; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+    .chat-item { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 14px; cursor: pointer; border: 1px solid transparent; }
+    .chat-item:hover { background: rgba(148,163,184,.08); }
+    .chat-item.active { background: rgba(99,102,241,.2); border-color: rgba(99,102,241,.4); }
+    .chat-meta { min-width: 0; flex: 1; }
+    .chat-title { font-weight: 700; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .chat-last { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+
+    .main { display: flex; flex-direction: column; height: 100vh; background: var(--bg); transition: background .3s ease; }
+    .main-head { padding: 12px 16px; border-bottom: 1px solid var(--border); background: rgba(15,23,42,.85); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .pin-bar { display: none; padding: 7px 16px; background: rgba(99,102,241,.2); border-bottom: 1px solid rgba(99,102,241,.35); font-size: 13px; }
+    .pin-bar.open { display: block; }
+    .messages { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+    .msg-wrap { display: flex; flex-direction: column; max-width: 78%; }
+    .msg-wrap.me { align-self: flex-end; align-items: flex-end; }
+    .msg-wrap.flash .msg { outline: 2px solid #a5b4fc; }
+    .msg-sender { font-size: 11px; color: var(--muted); margin: 0 6px 3px; }
+    .reply-quote {
+      font-size: 11.5px; opacity: .88; padding: 5px 8px; margin-bottom: 6px;
+      border-left: 3px solid #a5b4fc; border-radius: 6px; background: rgba(15,23,42,.35); cursor: pointer;
+    }
+    .msg { padding: 10px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--border); line-height: 1.45; font-size: 14px; cursor: pointer; }
+    .msg.me { background: linear-gradient(135deg,#4f46e5,#6366f1); border: none; }
+    .msg code { background: rgba(15,23,42,.65); padding: 2px 5px; border-radius: 6px; font-size: 12px; }
+    .bot-tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; color: #fff; margin-bottom: 5px; }
+    .bill-card { margin-top: 8px; padding: 10px 12px; border-radius: 12px; background: linear-gradient(135deg,#064e3b,#065f46,#0f766e); border: 1px solid rgba(52,211,153,.45); font-size: 12.5px; }
+    .reactions { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+    .react-pill { background: rgba(148,163,184,.2); padding: 2px 7px; border-radius: 999px; font-size: 11.5px; cursor: pointer; }
+    .reply-preview { display: none; padding: 6px 14px; background: rgba(30,41,59,.9); border-top: 1px solid var(--border); font-size: 12px; justify-content: space-between; align-items: center; }
+    .reply-preview.open { display: flex; }
+
+    .composer-wrap { position: relative; padding: 10px 14px; border-top: 1px solid var(--border); background: var(--sidebar); }
+    .slash-menu { position: absolute; bottom: 68px; left: 14px; right: 14px; max-height: 220px; overflow-y: auto; border-radius: 14px; background: #0f172a; border: 1px solid var(--border); display: none; z-index: 20; }
+    .slash-menu.open { display: block; }
+    .slash-item { padding: 9px 12px; display: flex; justify-content: space-between; font-size: 13px; cursor: pointer; }
+    .slash-item:hover, .slash-item.active { background: rgba(99,102,241,.25); }
+    .composer { display: flex; gap: 8px; }
+    .composer input { flex: 1; padding: 11px 14px; border-radius: 14px; border: 1px solid var(--border); background: var(--panel); color: var(--text); font-size: 14px; outline: none; }
+
+    .modal-bg { position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 800; display: none; align-items: center; justify-content: center; padding: 16px; }
+    .modal-bg.open { display: flex; }
+    .modal { width: min(460px, 100%); max-height: 85vh; overflow-y: auto; background: var(--sidebar); border: 1px solid var(--border); border-radius: 20px; padding: 20px; }
+    .user-pick { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--border); margin-bottom: 6px; }
+    .mobile-back { display: none; }
+
+    @media (max-width: 768px) {
+      .shell { grid-template-columns: 1fr; }
+      .main { display: none; }
+      .shell.chat-open .sidebar { display: none; }
+      .shell.chat-open .main { display: flex; }
+      .mobile-back { display: inline-flex; }
+    }
+  </style>
+</head>
+<body>
+  <div id="ios-toast-container" class="ios-toast-container"></div>
+
+  <div id="intro" class="intro" onclick="hideIntro()">
+    <div class="intro-center">
+      <img src="/icon.svg" alt="Mikachat" width="84" height="84" />
+      <h1>Mikachat</h1>
+    </div>
+    <div class="intro-footer">from<strong>MINH KHANG</strong></div>
+  </div>
+
+  <div id="authScreen" class="auth-screen">
+    <div class="auth-card">
+      <div style="text-align:center">
+        <img src="/icon.svg" width="56" height="56" alt="Mikachat" />
+        <h2 style="margin:10px 0 4px">Mikachat</h2>
+        <div style="font-size:13px;color:var(--muted)">Đăng nhập hoặc tạo tài khoản mới (lưu Turso)</div>
+      </div>
+      <div class="auth-tabs">
+        <button class="auth-tab active" id="tabLogin" onclick="switchAuthTab('login')">Đăng nhập</button>
+        <button class="auth-tab" id="tabReg" onclick="switchAuthTab('register')">Đăng ký</button>
+      </div>
+      <div id="authErr" class="auth-err"></div>
+      <input id="authUser" class="field" placeholder="Tên đăng nhập (vd: minhkhang)" />
+      <input id="authDisplay" class="field" placeholder="Tên hiển thị" style="display:none" />
+      <input id="authPass" class="field" type="password" placeholder="Mật khẩu" />
+      <button class="btn" style="width:100%" onclick="submitAuth()">Tiếp tục</button>
+      <div style="margin-top:10px;font-size:12px;color:var(--muted);text-align:center">
+        Tài khoản mẫu: <code>minhkhang</code> / <code>123456</code> hoặc <code>tan</code> / <code>123456</code>
+      </div>
+    </div>
+  </div>
+
+  <div id="shell" class="shell">
+    <aside class="sidebar">
+      <div class="sb-head">
+        <div class="sb-user">
+          <div class="avatar" id="myAvatar">M</div>
+          <div style="min-width:0">
+            <div id="myName" style="font-weight:700;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Đang tải...</div>
+            <div id="myWallet" style="font-size:12px;color:#34d399;font-weight:700">0 MikaCoin</div>
+          </div>
+        </div>
+        <button class="btn secondary" style="padding:7px 10px" onclick="openProfileModal()">Hồ sơ</button>
+      </div>
+      <div class="sb-actions">
+        <button class="btn secondary" onclick="openSearchModal('dm')">+ Nhắn riêng</button>
+        <button class="btn" onclick="openSearchModal('group')">+ Tạo nhóm</button>
+      </div>
+      <div id="chatList" class="chat-list"></div>
+    </aside>
+
+    <section class="main" id="mainPane">
+      <div class="main-head">
+        <div style="display:flex;align-items:center;gap:10px;min-width:0">
+          <button class="btn secondary mobile-back" style="padding:6px 10px" onclick="closeMobileChat()">←</button>
+          <div class="avatar" id="chatAvatar">💬</div>
+          <div style="min-width:0">
+            <div id="chatTitle" style="font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Sảnh Chung Mikachat</div>
+            <div id="chatSub" style="font-size:12px;color:var(--muted)">Nhấp đúp tin nhắn để thả ❤️ • Bấm để Reply</div>
+          </div>
+        </div>
+        <button class="btn secondary" style="padding:7px 10px" onclick="openChatSettings()">Tuỳ chỉnh</button>
+      </div>
+      <div id="pinBar" class="pin-bar"></div>
+      <div id="messages" class="messages"></div>
+      <div id="replyPreview" class="reply-preview">
+        <span id="replyText"></span>
+        <button class="btn secondary" style="padding:3px 8px;font-size:11px" onclick="cancelReply()">Huỷ</button>
+      </div>
+      <div class="composer-wrap">
+        <div id="slashMenu" class="slash-menu"></div>
+        <form class="composer" id="msgForm">
+          <input id="msgInput" autocomplete="off" placeholder="Nhập tin nhắn hoặc gõ / để mở lệnh..." />
+          <button class="btn" type="submit">Gửi</button>
+        </form>
+      </div>
+    </section>
+  </div>
+
+  <div id="searchModal" class="modal-bg">
+    <div class="modal">
+      <h3 id="searchModalTitle" style="margin-top:0">Tìm tài khoản</h3>
+      <input id="groupNameInput" class="field" placeholder="Tên nhóm mới..." style="display:none" />
+      <input id="searchUserInput" class="field" placeholder="Tìm theo username hoặc tên..." oninput="runUserSearch()" />
+      <div id="searchResults"></div>
+      <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+        <button class="btn secondary" onclick="closeModal('searchModal')">Đóng</button>
+        <button class="btn" id="createGroupBtn" style="display:none" onclick="submitCreateGroup()">Tạo nhóm</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="profileModal" class="modal-bg">
+    <div class="modal">
+      <h3 style="margin-top:0">Hồ sơ cá nhân</h3>
+      <input id="profName" class="field" placeholder="Tên hiển thị" />
+      <input id="profBio" class="field" placeholder="Tiểu sử ngắn" />
+      <input id="profAvatar" class="field" placeholder="Link ảnh avatar (URL)" />
+      <div style="display:flex;gap:8px;justify-content:space-between;margin-top:12px">
+        <button class="btn danger" onclick="logout()">Đăng xuất</button>
+        <div style="display:flex;gap:8px">
+          <button class="btn secondary" onclick="closeModal('profileModal')">Đóng</button>
+          <button class="btn" onclick="saveProfile()">Lưu</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="chatModal" class="modal-bg">
+    <div class="modal">
+      <h3 style="margin-top:0">Tuỳ chỉnh cuộc trò chuyện</h3>
+      <input id="setChatTitle" class="field" placeholder="Tên nhóm / phòng" />
+      <input id="setChatBg" class="field" placeholder="Màu nền (vd: #1e1b4b hoặc linear-gradient(...))" />
+      <input id="setChatPin" class="field" placeholder="Tin nhắn ghim" />
+      <button class="btn" style="width:100%;margin-bottom:14px" onclick="saveChatSettings()">Lưu cài đặt phòng</button>
+      <div style="font-weight:700;margin-bottom:8px;font-size:13px">Thành viên</div>
+      <div id="memberList"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:12px">
+        <button class="btn secondary" onclick="closeModal('chatModal')">Đóng</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SLASH_COMMANDS = [
+      { cmd: '/help', tag: 'Hệ Thống', desc: 'Danh sách lệnh' },
+      { cmd: '/bal', tag: 'MikaBank', desc: 'Số dư ví' },
+      { cmd: '/daily', tag: 'MikaBank', desc: 'Điểm danh nhận xu' },
+      { cmd: '/work', tag: 'MikaBank', desc: 'Làm việc kiếm xu' },
+      { cmd: '/pay', tag: 'MikaBank', desc: 'Chuyển tiền + bill' },
+      { cmd: '/top', tag: 'MikaBank', desc: 'Bảng xếp hạng' },
+      { cmd: '/bills', tag: 'MikaBank', desc: '5 bill gần nhất' },
+      { cmd: '/bongda', tag: 'MikaBot', desc: 'Lịch bóng đá' },
+      { cmd: '/cuoc', tag: 'MikaBot', desc: 'Đặt kèo bóng đá' },
+      { cmd: '/ve', tag: 'MikaBot', desc: 'Xem vé cược' },
+      { cmd: '/taixiu', tag: 'MikaBot', desc: 'Tài Xỉu 3 xúc xắc' },
+      { cmd: '/baucua', tag: 'MikaBot', desc: 'Lắc Bầu Cua' },
+      { cmd: '/chest', tag: 'MikaBot', desc: 'Mở rương quà' },
+      { cmd: '/dice', tag: 'MikaBot', desc: 'Đổ xúc xắc' },
+      { cmd: '/flip', tag: 'MikaBot', desc: 'Tung đồng xu' },
+      { cmd: '/yapping', tag: 'MikaBot', desc: 'Chế độ yapping' },
+      { cmd: '/time', tag: 'MikaBot', desc: 'Giờ Việt Nam' },
+      { cmd: '/poll', tag: 'MikaBot', desc: 'Tạo bình chọn' },
+      { cmd: '/nick', tag: 'MikaBot', desc: 'Đổi tên hiển thị' },
+      { cmd: '/bg', tag: 'MikaBot', desc: 'Đổi nền chat' },
+      { cmd: '/pin', tag: 'MikaBot', desc: 'Ghim tin nhắn' },
+      { cmd: '/clear', tag: 'Hệ Thống', desc: 'Dọn lịch sử chat' }
+    ];
+
+    let currentUser = null;
+    let currentChatId = 'general';
+    let currentChats = [];
+    let currentMessages = [];
+    let blockedIds = new Set();
+    let authMode = 'login';
+    let searchMode = 'dm';
+    let selectedMemberIds = new Set();
+    let replyTo = null;
+    let menuIndex = 0;
+    let filteredCmds = [];
+    let pollTimer = null;
+
+    function hideIntro() { document.getElementById('intro').classList.add('hide'); }
+    setTimeout(hideIntro, 1700);
+
+    function escapeHtml(s) {
+      return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function formatRich(s) {
+      return escapeHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>').replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\n/g, '<br/>');
+    }
+    function showIOS({ title, message, type = 'default', icon = '💬' }) {
+      const box = document.getElementById('ios-toast-container');
+      const el = document.createElement('div');
+      el.className = 'ios-banner';
+      el.innerHTML = `<div class="ios-icon ${type}">${icon}</div><div><div style="font-weight:700;font-size:14px">${escapeHtml(title)}</div><div style="font-size:13px;color:#cbd5e1">${escapeHtml(message)}</div></div>`;
+      box.appendChild(el);
+      requestAnimationFrame(() => el.classList.add('show'));
+      while (box.children.length > 3) box.firstElementChild.remove();
+      setTimeout(() => { el.classList.remove('show'); setTimeout(() => el.remove(), 320); }, 3800);
+    }
+
+    function switchAuthTab(mode) {
+      authMode = mode;
+      document.getElementById('tabLogin').classList.toggle('active', mode === 'login');
+      document.getElementById('tabReg').classList.toggle('active', mode === 'register');
+      document.getElementById('authDisplay').style.display = mode === 'register' ? 'block' : 'none';
+      document.getElementById('authErr').textContent = '';
+    }
+
+    async function submitAuth() {
+      const username = document.getElementById('authUser').value.trim();
+      const displayName = document.getElementById('authDisplay').value.trim();
+      const password = document.getElementById('authPass').value;
+      const errEl = document.getElementById('authErr');
+      errEl.textContent = '';
+      const url = authMode === 'register' ? '/api/auth/register' : '/api/auth/login';
+      const res = await fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, displayName, password })
+      });
+      const data = await res.json();
+      if (!data.ok) { errEl.textContent = data.error || 'Có lỗi xảy ra'; return; }
+      currentUser = data.user;
+      localStorage.setItem('mikachat_uid', currentUser.id);
+      document.getElementById('authScreen').classList.remove('open');
+      initSession();
+    }
+
+    function logout() {
+      localStorage.removeItem('mikachat_uid');
+      currentUser = null;
+      if (pollTimer) clearInterval(pollTimer);
+      closeModal('profileModal');
+      document.getElementById('authScreen').classList.add('open');
+    }
+
+    function renderAvatarEl(el, avatar, fallback) {
+      el.innerHTML = avatar ? `<img src="${escapeHtml(avatar)}" />` : escapeHtml((fallback || '?')[0].toUpperCase());
+    }
+
+    function renderMyHeader() {
+      if (!currentUser) return;
+      document.getElementById('myName').textContent = currentUser.display_name;
+      document.getElementById('myWallet').textContent = `${Number(currentUser.balance || 0).toLocaleString('vi-VN')} MikaCoin`;
+      renderAvatarEl(document.getElementById('myAvatar'), currentUser.avatar, currentUser.display_name);
+    }
+
+    async function loadBlocks() {
+      if (!currentUser) return;
+      const res = await fetch(`/api/blocks/${encodeURIComponent(currentUser.id)}`);
+      const data = await res.json();
+      if (data.ok) blockedIds = new Set(data.blockedIds || []);
+    }
+
+    async function initSession() {
+      renderMyHeader();
+      await loadBlocks();
+      await loadChats();
+      await openChat(currentChatId || 'general');
+      if (pollTimer) clearInterval(pollTimer);
+      pollTimer = setInterval(() => { if (currentUser) loadMessages(currentChatId, false); }, 4500);
+    }
+
+    async function loadChats() {
+      if (!currentUser) return;
+      const res = await fetch(`/api/chats?userId=${encodeURIComponent(currentUser.id)}`);
+      const data = await res.json();
+      if (!data.ok) return;
+      currentChats = data.chats;
+      document.getElementById('chatList').innerHTML = currentChats.map((c) => `
+        <div class="chat-item ${c.id === currentChatId ? 'active' : ''}" onclick="openChat('${c.id}')">
+          <div class="avatar">${c.avatar ? `<img src="${escapeHtml(c.avatar)}"/>` : (c.type === 'group' ? '👥' : escapeHtml((c.title || '?')[0].toUpperCase()))}</div>
+          <div class="chat-meta">
+            <div class="chat-title">${escapeHtml(c.title)}</div>
+            <div class="chat-last">${escapeHtml(c.last_message || '')}</div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function openChat(chatId) {
+      currentChatId = chatId;
+      document.getElementById('shell').classList.add('chat-open');
+      const found = currentChats.find((c) => c.id === chatId);
+      if (found) {
+        document.getElementById('chatTitle').textContent = found.title;
+        renderAvatarEl(document.getElementById('chatAvatar'), found.avatar, found.type === 'group' ? '👥' : found.title);
+        document.getElementById('mainPane').style.background = found.bg || 'var(--bg)';
+        const pinBar = document.getElementById('pinBar');
+        if (found.pinned_text) { pinBar.textContent = '📌 ' + found.pinned_text; pinBar.classList.add('open'); }
+        else pinBar.classList.remove('open');
+      }
+      await loadChats();
+      await loadMessages(chatId, true);
+    }
+
+    function closeMobileChat() { document.getElementById('shell').classList.remove('chat-open'); }
+
+    async function loadMessages(chatId, scroll = true) {
+      const res = await fetch(`/api/messages?chatId=${encodeURIComponent(chatId)}`);
+      const data = await res.json();
+      if (!data.ok) return;
+      currentMessages = data.messages;
+      const byId = new Map(currentMessages.map((x) => [x.id, x]));
+      const box = document.getElementById('messages');
+      box.innerHTML = currentMessages.map((m) => renderMessageHtml(m, byId)).join('');
+      if (scroll) box.scrollTop = box.scrollHeight;
+    }
+
+    function scrollToMessage(id) {
+      const el = document.getElementById(`msg-wrap-${id}`);
+      if (!el) return;
+      el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1200);
+    }
+
+    function renderMessageHtml(m, byId) {
+      const isMe = m.role === 'user' && currentUser && m.senderId === currentUser.id;
+      const isBot = m.role === 'bot';
+      const botBadge = isBot && m.bot ? `<span class="bot-tag" style="background:${m.bot.gradient}">${m.bot.badge} ${escapeHtml(m.bot.name)}</span><br/>` : '';
+      const titleHtml = m.title ? `<strong>${escapeHtml(m.title)}</strong><br/>` : '';
+      const parent = m.replyToId ? byId.get(m.replyToId) : null;
+      const quoteHtml = parent
+        ? `<div class="reply-quote" onclick="event.stopPropagation();scrollToMessage(${parent.id})">↩ ${escapeHtml(parent.senderName)}: ${escapeHtml(String(parent.content).slice(0, 80))}</div>`
+        : '';
+      const billHtml = m.bill ? `<div class="bill-card"><strong>🧾 BILL ${escapeHtml(m.bill.receiptId)}</strong><br/>${escapeHtml(m.bill.from)} → ${escapeHtml(m.bill.to)}: <strong>${Number(m.bill.amount).toLocaleString('vi-VN')} MikaCoin</strong><br/>Số dư sau GD: ${Number(m.bill.balanceAfter).toLocaleString('vi-VN')} MikaCoin</div>` : '';
+      const reacts = Object.entries(m.reactions || {}).map(([em, users]) => `<span class="react-pill" onclick="reactMsg(${m.id},'${em}')">${em} ${users.length}</span>`).join('');
+      return `
+        <div id="msg-wrap-${m.id}" class="msg-wrap ${isMe ? 'me' : ''}">
+          ${!isMe ? `<div class="msg-sender">${escapeHtml(m.senderName)} • ${escapeHtml(m.createdAt || '')}</div>` : ''}
+          <div class="msg ${isMe ? 'me' : ''}" data-id="${m.id}" data-sender="${escapeHtml(m.senderName)}" ondblclick="reactMsg(${m.id},'❤️')" onclick="setReplyFromEl(this)">
+            ${quoteHtml}${botBadge}${titleHtml}${formatRich(m.content)}${billHtml}
+          </div>
+          ${reacts ? `<div class="reactions">${reacts}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function setReplyFromEl(el) {
+      replyTo = { id: Number(el.dataset.id), sender: el.dataset.sender };
+      document.getElementById('replyText').textContent = `Đang trả lời ${replyTo.sender}`;
+      document.getElementById('replyPreview').classList.add('open');
+    }
+    function cancelReply() { replyTo = null; document.getElementById('replyPreview').classList.remove('open'); }
+
+    async function reactMsg(msgId, emoji) {
+      if (!currentUser) return;
+      await fetch(`/api/messages/${msgId}/react`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ emoji, userId: currentUser.id })
+      });
+      loadMessages(currentChatId, false);
+    }
+
+    document.getElementById('msgForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!currentUser) return;
+      const input = document.getElementById('msgInput');
+      const text = input.value.trim();
+      if (!text) return;
+      input.value = '';
+      slashMenu.classList.remove('open');
+
+      const res = await fetch('/api/messages', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chatId: currentChatId, userId: currentUser.id, text, replyToId: replyTo?.id || null })
+      });
+      cancelReply();
+      const data = await res.json();
+      if (data.user) { currentUser = data.user; renderMyHeader(); }
+      (data.replies || []).forEach((r) => {
+        const type = r.bot?.id === 'mikabank' ? 'bank' : r.bot?.id === 'mikabot' ? 'game' : 'system';
+        showIOS({ title: r.bot?.name || 'Mikachat', message: r.title || '', type, icon: r.bot?.badge || '💬' });
+      });
+      await loadMessages(currentChatId, true);
+      await loadChats();
+    });
+
+    const msgInput = document.getElementById('msgInput');
+    const slashMenu = document.getElementById('slashMenu');
+    function renderSlash() {
+      const val = msgInput.value;
+      if (!val.startsWith('/')) { slashMenu.classList.remove('open'); return; }
+      filteredCmds = SLASH_COMMANDS.filter((c) => c.cmd.startsWith(val.toLowerCase().split(' ')[0]));
+      if (!filteredCmds.length) { slashMenu.classList.remove('open'); return; }
+      menuIndex = Math.min(menuIndex, filteredCmds.length - 1);
+      slashMenu.innerHTML = filteredCmds.map((c, i) => `<div class="slash-item ${i === menuIndex ? 'active' : ''}" onclick="pickSlash('${c.cmd}')"><span><strong>${c.cmd}</strong> — ${c.desc}</span><span>${c.tag}</span></div>`).join('');
+      slashMenu.classList.add('open');
+    }
+    function pickSlash(cmd) { msgInput.value = cmd + ' '; slashMenu.classList.remove('open'); msgInput.focus(); }
+    msgInput.addEventListener('input', () => { menuIndex = 0; renderSlash(); });
+    msgInput.addEventListener('keydown', (e) => {
+      if (!slashMenu.classList.contains('open')) return;
+      if (e.key === 'ArrowDown') { e.preventDefault(); menuIndex = (menuIndex + 1) % filteredCmds.length; renderSlash(); }
+      else if (e.key === 'ArrowUp') { e.preventDefault(); menuIndex = (menuIndex - 1 + filteredCmds.length) % filteredCmds.length; renderSlash(); }
+      else if (e.key === 'Tab') { e.preventDefault(); pickSlash(filteredCmds[menuIndex].cmd); }
+      else if (e.key === 'Escape') { slashMenu.classList.remove('open'); }
+    });
+
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openSearchModal(mode) {
+      searchMode = mode;
+      selectedMemberIds.clear();
+      document.getElementById('searchModalTitle').textContent = mode === 'group' ? 'Tạo nhóm mới' : 'Nhắn tin riêng';
+      document.getElementById('groupNameInput').style.display = mode === 'group' ? 'block' : 'none';
+      document.getElementById('createGroupBtn').style.display = mode === 'group' ? 'inline-block' : 'none';
+      document.getElementById('searchModal').classList.add('open');
+      runUserSearch();
+    }
+    async function runUserSearch() {
+      const q = document.getElementById('searchUserInput').value;
+      const res = await fetch(`/api/users/search?q=${encodeURIComponent(q)}&excludeId=${encodeURIComponent(currentUser.id)}`);
+      const data = await res.json();
+      document.getElementById('searchResults').innerHTML = (data.users || []).map((u) => `
+        <div class="user-pick">
+          <div><strong>${escapeHtml(u.display_name)}</strong> <span style="color:var(--muted);font-size:12px">@${escapeHtml(u.username)}</span></div>
+          ${searchMode === 'dm'
+            ? `<button class="btn" style="padding:5px 10px;font-size:12px" onclick="startDm('${u.id}')">Nhắn</button>`
+            : `<input type="checkbox" ${selectedMemberIds.has(u.id) ? 'checked' : ''} onchange="togglePick('${u.id}', this.checked)" />`}
+        </div>
+      `).join('');
+    }
+    function togglePick(id, checked) { if (checked) selectedMemberIds.add(id); else selectedMemberIds.delete(id); }
+    async function startDm(otherId) {
+      const res = await fetch('/api/chats/dm', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userA: currentUser.id, userB: otherId }) });
+      const data = await res.json();
+      closeModal('searchModal');
+      if (data.ok && data.chat) { await loadChats(); openChat(data.chat.id); }
+    }
+    async function submitCreateGroup() {
+      const title = document.getElementById('groupNameInput').value.trim() || 'Nhóm mới';
+      const res = await fetch('/api/chats/group', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ title, creatorId: currentUser.id, memberIds: Array.from(selectedMemberIds) }) });
+      const data = await res.json();
+      closeModal('searchModal');
+      if (data.ok && data.chat) { await loadChats(); openChat(data.chat.id); }
+    }
+
+    function openProfileModal() {
+      document.getElementById('profName').value = currentUser.display_name || '';
+      document.getElementById('profBio').value = currentUser.bio || '';
+      document.getElementById('profAvatar').value = currentUser.avatar || '';
+      document.getElementById('profileModal').classList.add('open');
+    }
+    async function saveProfile() {
+      const res = await fetch(`/api/user/${currentUser.id}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ displayName: document.getElementById('profName').value, bio: document.getElementById('profBio').value, avatar: document.getElementById('profAvatar').value })
+      });
+      const data = await res.json();
+      if (data.ok) { currentUser = data.user; renderMyHeader(); closeModal('profileModal'); showIOS({ title: 'Hồ sơ', message: 'Đã cập nhật hồ sơ!' }); }
+    }
+
+    async function openChatSettings() {
+      const res = await fetch(`/api/chats/${currentChatId}`);
+      const data = await res.json();
+      if (!data.ok) return;
+      document.getElementById('setChatTitle').value = data.chat.title || '';
+      document.getElementById('setChatBg').value = data.chat.bg || '';
+      document.getElementById('setChatPin').value = data.chat.pinned_text || '';
+      document.getElementById('memberList').innerHTML = (data.chat.members || []).map((m) => {
+        const isSelf = m.id === currentUser.id;
+        const isBlocked = blockedIds.has(m.id);
+        const nextRole = m.role === 'admin' ? 'member' : 'admin';
+        return `
+          <div class="user-pick">
+            <div style="min-width:0">
+              <strong>${escapeHtml(m.nickname || m.display_name)}</strong>
+              <div style="font-size:11px;color:var(--muted)">${m.role} • @${escapeHtml(m.username)}</div>
+            </div>
+            ${isSelf ? '' : `
+              <div style="display:flex;gap:4px;flex-wrap:wrap">
+                <button class="btn secondary" style="padding:4px 7px;font-size:11px" onclick="setNick('${m.id}','${escapeHtml(m.nickname || m.display_name)}')">Biệt danh</button>
+                <button class="btn secondary" style="padding:4px 7px;font-size:11px" onclick="setRole('${m.id}','${nextRole}')">${m.role === 'admin' ? 'Gỡ QTV' : 'Bổ QTV'}</button>
+                <button class="btn secondary" style="padding:4px 7px;font-size:11px" onclick="toggleBlockUser('${m.id}')">${isBlocked ? 'Bỏ chặn' : 'Chặn'}</button>
+                <button class="btn danger" style="padding:4px 7px;font-size:11px" onclick="kickMember('${m.id}')">Xoá</button>
+              </div>
+            `}
+          </div>
+        `;
+      }).join('');
+      document.getElementById('chatModal').classList.add('open');
+    }
+    async function saveChatSettings() {
+      const res = await fetch(`/api/chats/${currentChatId}`, {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: document.getElementById('setChatTitle').value, bg: document.getElementById('setChatBg').value, pinned_text: document.getElementById('setChatPin').value })
+      });
+      if ((await res.json()).ok) { closeModal('chatModal'); await loadChats(); openChat(currentChatId); }
+    }
+    async function setNick(uid, currentNick) {
+      const nickname = prompt('Nhập biệt danh mới:', currentNick);
+      if (nickname === null) return;
+      await fetch(`/api/chats/${currentChatId}/nickname`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, nickname }) });
+      openChatSettings();
+    }
+    async function setRole(uid, role) {
+      await fetch(`/api/chats/${currentChatId}/role`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, role }) });
+      openChatSettings();
+    }
+    async function toggleBlockUser(uid) {
+      await fetch('/api/blocks', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ blockerId: currentUser.id, blockedId: uid }) });
+      await loadBlocks();
+      openChatSettings();
+    }
+    async function kickMember(uid) {
+      await fetch(`/api/chats/${currentChatId}/members/${uid}`, { method: 'DELETE' });
+      openChatSettings();
+    }
+
+    async function boot() {
+      const savedId = localStorage.getItem('mikachat_uid');
+      if (savedId) {
+        const res = await fetch(`/api/user/${encodeURIComponent(savedId)}`);
+        const data = await res.json();
+        if (data.ok && data.user) { currentUser = data.user; initSession(); return; }
+      }
+      document.getElementById('authScreen').classList.add('open');
+    }
+    if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
+    boot();
+  </script>
+</body>
+</html>
